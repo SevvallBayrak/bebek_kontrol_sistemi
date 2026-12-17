@@ -1,0 +1,11 @@
+# Gizli bilgiler (Wi-Fi şifresi, Firebase anahtarları) - ASLA paylaşmayın
+secrets.h
+.env
+.env.*
+!.env.example
+
+# Derleme çıktıları
+build/
+node_modules/
+dist/
+.DS_Store

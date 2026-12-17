@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akıllı Bebek Takip · Canlı Panel</title>
+<style>
+  :root {
+    --bg: #FDF2F6;
+    --card: #FFFFFF;
+    --border: #F2D4E0;
+    --ink: #3A1020;
+    --ink-2: #6E4555;
+    --ink-3: #9A7684;
+    --visne: #6B1A35;
+    --visne-2: #8A2445;
+    --s1: #A3284F;   /* hareketli enerji (validator: PASS) */
+    --s2: #E36A97;   /* sabit enerji */
+    --grid: #F4E3EA;
+    --good: #2E7D4F;
+    --bad: #C0392B;
+    --warn: #B26A00;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  header {
+    background: linear-gradient(120deg, var(--visne) 0%, var(--visne-2) 60%, #B5476F 100%);
+    color: #fff; padding: 18px 24px;
+    display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+  header .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #FFB3CD; }
+  .badge.live .dot { background: #7CF0A8; box-shadow: 0 0 0 3px rgba(124,240,168,.25); }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 10px;
+    padding: 9px 16px; background: #fff; color: var(--visne);
+  }
+  button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); }
+  button:disabled { opacity: .5; cursor: default; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 40px; }
+  .notice {
+    background: #FFF7E6; border: 1px solid #F3D9A4; color: #6A4A00; border-radius: 12px;
+    padding: 10px 14px; margin-bottom: 18px; font-size: 14px; display: none;
+  }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: 0 1px 2px rgba(107,26,53,.04);
+  }
+  .card h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .6px; }
+  .span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; }
+  .span-3 { grid-column: span 3; } .span-6 { grid-column: span 6; }
+  @media (max-width: 960px) { .span-8, .span-4 { grid-column: span 12; } .span-3 { grid-column: span 6; } }
+  @media (max-width: 560px) { .span-3, .span-6 { grid-column: span 12; } }
+
+  .hero { display: flex; gap: 18px; align-items: center; }
+  .hero > div:last-child { min-width: 0; }
+  .hero-icon {
+    width: 64px; height: 64px; border-radius: 18px; flex: none; display: grid; place-items: center;
+    font-size: 30px; background: #FBE3EC;
+  }
+  .hero-title { font-size: 26px; font-weight: 700; color: var(--visne); line-height: 1.2; }
+  .hero-sub { color: var(--ink-2); margin-top: 4px; font-size: 14px; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .mini div { background: #FDF2F6; border-radius: 12px; padding: 10px 12px; }
+  .mini span { display: block; font-size: 12px; color: var(--ink-2); }
+  .mini b { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { .mini { grid-template-columns: repeat(2, 1fr); } }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--visne-2); background: #FBE3EC; border-radius: 6px; padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
+
+  .stat .value { font-size: 32px; font-weight: 700; letter-spacing: -.5px; color: var(--ink); }
+  .stat .value small { font-size: 16px; font-weight: 600; color: var(--ink-2); margin-left: 2px; }
+  .stat .hint { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; min-height: 18px; }
+  .stat .hint.warn { color: var(--warn); }
+  .spark { margin-top: 8px; height: 46px; position: relative; }
+
+  .chart { position: relative; height: 240px; }
+  svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); margin: -2px 0 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+  .legend i.dash { border-top-style: dashed; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 12.5px;
+    padding: 7px 10px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -110%);
+    opacity: 0; transition: opacity .08s; z-index: 5;
+  }
+  .tooltip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+  .status-list { list-style: none; margin: 0; padding: 0; }
+  .status-list li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--grid); gap: 10px; }
+  .status-list li:last-child { border-bottom: 0; }
+  .pill { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.ok { color: var(--good); background: #E6F4EC; }
+  .pill.bad { color: var(--bad); background: #FBEAEA; }
+  .pill.wait { color: var(--ink-2); background: #F4EAEE; }
+  .meta { font-size: 12px; color: var(--ink-3); }
+
+  details { margin-top: 4px; }
+  summary { cursor: pointer; color: var(--visne-2); font-weight: 600; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--ink-2); font-weight: 600; }
+  footer { text-align: center; color: var(--ink-3); font-size: 12.5px; padding: 6px 20px 26px; max-width: 900px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Akıllı Bebek Takip · Canlı Panel</h1>
+    <div class="sub">ESP32 · HLK-LD2410B radar · DHT22 · MLX90614 — USB üzerinden anlık veri</div>
+  </div>
+  <div class="actions">
+    <span id="liveBadge" class="badge"><span class="dot"></span><span id="liveText">GERÇEK SENSÖR VERİSİ · bağlı değil</span></span>
+    <button id="connectBtn">ESP32'ye Bağlan</button>
+    <button id="disconnectBtn" class="ghost" disabled>Bağlantıyı Kes</button>
+  </div>
+</header>
+
+<main>
+  <div id="notice" class="notice"></div>
+
+  <div class="grid">
+    <section class="card span-8">
+      <h2>Anlık durum <span class="tag">TAHMİN</span></h2>
+      <div class="hero">
+        <div class="hero-icon" id="heroIcon">🔌</div>
+        <div>
+          <div class="hero-title" id="heroTitle">ESP32 bağlı değil</div>
+          <div class="hero-sub" id="heroSub">Sağ üstteki "ESP32'ye Bağlan" düğmesine basın ve listeden usbserial portunu seçin.</div>
+        </div>
+      </div>
+      <div class="mini">
+        <div><span>Varlık</span><b id="mPres">—</b></div>
+        <div><span>Hedef türü</span><b id="mKind">—</b></div>
+        <div><span>Hareketli enerji</span><b id="mME">—</b></div>
+        <div><span>Sabit enerji</span><b id="mSE">—</b></div>
+      </div>
+    </section>
+
+    <section class="card span-4">
+      <h2>Cihaz ve sensörler</h2>
+      <ul class="status-list">
+        <li><span>ESP32 (USB)</span><span id="stEsp" class="pill wait">Bekleniyor</span></li>
+        <li><span>Radar · HLK-LD2410B</span><span id="stRadar" class="pill wait">Bekleniyor</span></li>
+        <li><span>Oda · DHT22</span><span id="stDht" class="pill wait">Bekleniyor</span></li>
+        <li><span>Yüzey · MLX90614</span><span id="stMlx" class="pill wait">Bekleniyor</span></li>
+      </ul>
+      <div class="meta" id="lastSeen">Son veri: —</div>
+    </section>
+
+    <section class="card stat span-3">
+      <h2>Oda sıcaklığı</h2>
+      <div class="value" id="vTemp">—<small>°C</small></div>
+      <div class="hint" id="hTemp">DHT22 · son 2 dk</div>
+      <div class="spark" id="sparkTemp"></div>
+    </section>
+    <section class="card stat span-3">
+      <h2>Oda nemi</h2>
+      <div class="value" id="vHum">—<small>%</small></div>
+      <div class="hint" id="hHum">Önerilen aralık %40–60</div>
+      <div class="spark" id="sparkHum"></div>
+    </section>
+    <section class="card stat span-3">
+      <h2>Yüzey sıcaklığı</h2>
+      <div class="value" id="vObj">—<small>°C</small></div>
+      <div class="hint" id="hObj">MLX90614 · vücut iç sıcaklığı değildir</div>
+      <div class="spark" id="sparkObj"></div>
+    </section>
+    <section class="card stat span-3">
+      <h2>Hedef mesafesi</h2>
+      <div class="value" id="vDist">—<small>cm</small></div>
+      <div class="hint" id="hDist">Radara en yakın algılanan hedef</div>
+      <div class="spark" id="sparkDist"></div>
+    </section>
+
+    <section class="card span-12">
+      <h2>Hareketlilik · son 2 dakika</h2>
+      <div class="legend">
+        <span><i style="border-color:var(--s1)"></i>Hareketli hedef enerjisi</span>
+        <span><i class="dash" style="border-color:var(--s2)"></i>Sabit hedef enerjisi (nefes, küçük kıpırtı)</span>
+      </div>
+      <div class="chart" id="chartMotion"></div>
+      <details>
+        <summary>Son okumaları tablo olarak göster</summary>
+        <table>
+          <thead><tr><th>Zaman</th><th>Varlık</th><th>Hareketli</th><th>Sabit</th><th>Mesafe</th><th>Oda °C</th><th>Nem %</th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </details>
+    </section>
+  </div>
+</main>
+
+<footer>
+  Eğitim amaçlı prototiptir, tıbbi cihaz değildir. Durumlar sensör verisinden yapılan <b>tahminlerdir</b>.
+  Radar bebeği başka insanlardan ayırt edemez; MLX90614 yüzey sıcaklığını ölçer, vücut iç sıcaklığını değil.
+</footer>
+
+<script>
+"use strict";
+// ---------------- Ayarlar ----------------
+const BAUD = 115200;
+const WINDOW = 240;              // 240 nokta × 0.5 sn = 2 dakika
+const STALE_MS = 3000;           // bu süre veri gelmezse "veri gelmiyor"
+const CP210X_VENDOR = 0x10C4;    // ESP32 DevKit V1 üzerindeki CP2102
+
+// ---------------- Durum ----------------
+const hist = { t: [], mE: [], sE: [], temp: [], hum: [], obj: [], dist: [], presence: [] };
+let port = null, reader = null, lastDataAt = 0, keepReading = false;
+
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------------- Web Serial ----------------
+if (!("serial" in navigator)) {
+  showNotice("Bu tarayıcı USB seri bağlantıyı (Web Serial) desteklemiyor. Paneli Google Chrome veya Microsoft Edge ile açın.");
+  $("connectBtn").disabled = true;
+}
+
+$("connectBtn").onclick = async () => {
+  try {
+    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: CP210X_VENDOR }] });
+    await port.open({ baudRate: BAUD });
+    // DTR/RTS kapalı: ESP32 normal açılır (bootloader'a girmez)
+    try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
+    hideNotice();
+    setConnected(true);
+    readLoop();
+  } catch (e) {
+    if (e && e.name === "NotFoundError") return; // kullanıcı pencereyi kapattı
+    showNotice("Port açılamadı: " + e.message + " — Arduino IDE Serial Monitor açıksa kapatın, sonra tekrar deneyin.");
+  }
+};
+$("disconnectBtn").onclick = () => disconnect();
+
+navigator.serial && navigator.serial.addEventListener("disconnect", e => {
+  if (port && e.target === port) { showNotice("ESP32 USB bağlantısı koptu. Kabloyu kontrol edip tekrar bağlanın."); disconnect(); }
+});
+
+async function readLoop() {
+  keepReading = true;
+  const decoder = new TextDecoder();
+  let buf = "";
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (line.startsWith("{")) { try { onData(JSON.parse(line)); } catch (e) { /* yarım satır */ } }
+        }
+        if (buf.length > 4096) buf = "";
+      }
+    } catch (e) {
+      // geçici okuma hatası (ör. ESP32 resetlendi) — döngü devam eder
+    } finally {
+      try { reader.releaseLock(); } catch (e) {}
+    }
+  }
+}
+
+async function disconnect() {
+  keepReading = false;
+  try { if (reader) await reader.cancel(); } catch (e) {}
+  try { if (port) await port.close(); } catch (e) {}
+  port = null; reader = null;
+  setConnected(false);
+}
+
+function setConnected(on) {
+  $("connectBtn").disabled = on;
+  $("disconnectBtn").disabled = !on;
+  $("liveBadge").classList.toggle("live", on);
+  $("liveText").textContent = on ? "GERÇEK SENSÖR VERİSİ · canlı" : "GERÇEK SENSÖR VERİSİ · bağlı değil";
+  setPill("stEsp", on ? "wait" : "wait", on ? "Veri bekleniyor" : "Bağlı değil");
+  if (!on) {
+    setHero("🔌", "ESP32 bağlı değil", "Sağ üstteki \"ESP32'ye Bağlan\" düğmesine basın ve listeden usbserial portunu seçin.");
+    ["stRadar", "stDht", "stMlx"].forEach(id => setPill(id, "wait", "Bekleniyor"));
+  }
+}
+
+// ---------------- Veri işleme ----------------
+function push(key, v) { hist[key].push(v); if (hist[key].length > WINDOW) hist[key].shift(); }
+
+function onData(d) {
+  lastDataAt = Date.now();
+  const r = d.radar || {}, h = d.dht || {}, m = d.mlx || {};
+  push("t", lastDataAt);
+  push("mE", r.ok ? r.mE : null);
+  push("sE", r.ok ? r.sE : null);
+  push("presence", r.ok ? r.presence : null);
+  push("dist", r.ok && r.presence ? r.d : null);
+  push("temp", h.ok ? h.temp : null);
+  push("hum", h.ok ? h.hum : null);
+  push("obj", m.ok ? m.obj : null);
+
+  setPill("stEsp", "ok", "Bağlı");
+  setPill("stRadar", r.ok ? "ok" : "bad", r.ok ? "Bağlı" : "Veri yok");
+  setPill("stDht", h.ok ? "ok" : "bad", h.ok ? `Bağlı · %${h.rate} başarı` : "Okunamıyor");
+  setPill("stMlx", m.ok ? "ok" : "bad", m.ok ? "Bağlı" : "Bağlı değil");
+
+  // Kartlar
+  setValue("vTemp", h.ok ? h.temp.toFixed(1) : "—", "°C");
+  setValue("vHum", h.ok ? h.hum.toFixed(0) : "—", "%");
+  setValue("vObj", m.ok && m.obj != null ? m.obj.toFixed(1) : "—", "°C");
+  setValue("vDist", r.ok && r.presence ? r.d : "—", "cm");
+  const hh = $("hHum");
+  if (h.ok && (h.hum < 40 || h.hum > 60)) { hh.textContent = h.hum < 40 ? "Düşük — önerilen %40–60" : "Yüksek — önerilen %40–60"; hh.className = "hint warn"; }
+  else { hh.textContent = "Önerilen aralık %40–60"; hh.className = "hint"; }
+  $("hObj").textContent = m.ok ? "MLX90614 · vücut iç sıcaklığı değildir" : "Sensör bağlı değil (pinler lehimlenmeli)";
+
+  $("mPres").textContent = r.ok ? (r.presence ? "Var" : "Yok") : "—";
+  $("mKind").textContent = !r.ok ? "—" : r.moving && r.stationary ? "Hareketli + sabit" : r.moving ? "Hareketli" : r.stationary ? "Sabit" : "Yok";
+  $("mME").textContent = r.ok ? r.mE + " / 100" : "—";
+  $("mSE").textContent = r.ok ? r.sE + " / 100" : "—";
+
+  // Anlık durum (basit kural — Adım 9'da gerçek algoritma ile değişecek)
+  if (!r.ok) setHero("📡", "Radar verisi yok", "Radar kablolarını kontrol edin. Durum tahmini yapılamıyor.");
+  else if (!r.presence) setHero("🛏️", "Yatak boş görünüyor", "Radar algılama alanında kimseyi görmüyor.");
+  else if (r.moving && r.mE >= 50) setHero("🤸", "Yatakta biri var · hareketli", `Belirgin hareket algılandı (enerji ${r.mE}/100, ~${r.mD} cm).`);
+  else if (r.moving) setHero("🙂", "Yatakta biri var · hafif hareket", `Hafif hareket (enerji ${r.mE}/100). Sabit hedef enerjisi ${r.sE}/100.`);
+  else setHero("😴", "Yatakta biri var · sakin", `Hareket yok, sabit hedef algılanıyor (enerji ${r.sE}/100, ~${r.sD} cm).`);
+
+  renderAll();
+  renderTable();
+}
+
+function setValue(id, v, unit) { $(id).innerHTML = `${v}<small>${unit}</small>`; }
+function setPill(id, cls, text) { const el = $(id); el.className = "pill " + cls; el.textContent = text; }
+function setHero(icon, title, sub) { $("heroIcon").textContent = icon; $("heroTitle").textContent = title; $("heroSub").textContent = sub; }
+function showNotice(t) { const n = $("notice"); n.textContent = t; n.style.display = "block"; }
+function hideNotice() { $("notice").style.display = "none"; }
+
+// Veri kesilirse uyar
+setInterval(() => {
+  if (port && lastDataAt) {
+    const age = Date.now() - lastDataAt;
+    $("lastSeen").textContent = "Son veri: " + (age < 1500 ? "şimdi" : Math.round(age / 1000) + " sn önce");
+    if (age > STALE_MS) {
+      setPill("stEsp", "bad", "Veri gelmiyor");
+      setHero("⚠️", "ESP32'den veri gelmiyor", "Kartta 05_combined_sensors kodunun yüklü olduğundan ve kablonun takılı olduğundan emin olun.");
+    }
+  }
+}, 1000);
+
+// ---------------- Çizim (SVG çizgi grafik + hover) ----------------
+function lineChart(el, series, opt) {
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const pad = opt.axis ? { l: 34, r: 74, t: 8, b: 22 } : { l: 2, r: 2, t: 4, b: 4 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  let lo = opt.min, hi = opt.max;
+  if (lo == null || hi == null) {
+    const all = series.flatMap(s => s.values).filter(v => v != null);
+    if (!all.length) { el.innerHTML = opt.axis ? `<div class="meta" style="padding:90px 0;text-align:center">Veri bekleniyor…</div>` : ""; return; }
+    const mn = Math.min(...all), mx = Math.max(...all), span = Math.max(mx - mn, opt.minSpan || 1);
+    lo = (mn + mx) / 2 - span / 2 - span * .15; hi = (mn + mx) / 2 + span / 2 + span * .15;
+  }
+  const x = i => pad.l + (i + (WINDOW - hist.t.length)) * iw / (WINDOW - 1);
+  const y = v => pad.t + ih - (v - lo) / (hi - lo) * ih;
+  const grid = css("--grid"), ink3 = css("--ink-3");
+  let g = "";
+  if (opt.axis) {
+    for (const v of [0, 25, 50, 75, 100]) {
+      g += `<line x1="${pad.l}" x2="${pad.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}" stroke-width="1"/>`;
+      g += `<text x="${pad.l - 8}" y="${y(v) + 4}" font-size="11" fill="${ink3}" text-anchor="end">${v}</text>`;
+    }
+    g += `<text x="${pad.l}" y="${H - 4}" font-size="11" fill="${ink3}">2 dk önce</text>`;
+    g += `<text x="${pad.l + iw}" y="${H - 4}" font-size="11" fill="${ink3}" text-anchor="end">şimdi</text>`;
+  }
+  const labels = [];
+  for (const s of series) {
+    let d = "", pen = false;
+    s.values.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = true;
+    });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
+    const li = s.values.length - 1;
+    if (opt.axis && li >= 0 && s.values[li] != null) labels.push({ y: y(s.values[li]), x: x(li), text: `${s.short} ${s.values[li]}`, color: s.color });
+  }
+  // Uç etiketleri (çakışmayı önlemek için en az 14 px aralık)
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
+  for (const l of labels) {
+    g += `<circle cx="${l.x}" cy="${l.y}" r="4" fill="${l.color}" stroke="#fff" stroke-width="2"/>`;
+    g += `<text x="${l.x + 10}" y="${l.y + 4}" font-size="12" fill="${css("--ink")}">${l.text}</text>`;
+  }
+  g += `<line class="xh" x1="0" x2="0" y1="${pad.t}" y2="${pad.t + ih}" stroke="${css("--ink-3")}" stroke-width="1" opacity="0"/>`;
+  g += `<g class="hdots"></g>`;
+  g += `<rect class="hit" x="${pad.l}" y="0" width="${iw}" height="${H}" fill="transparent"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opt.label}">${g}</svg><div class="tooltip"></div>`;
+
+  // Hover: dikey çizgi + tooltip
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tooltip");
+  const xh = svg.querySelector(".xh"), dots = svg.querySelector(".hdots");
+  svg.querySelector(".hit").addEventListener("mousemove", ev => {
+    const rect = svg.getBoundingClientRect();
+    const px = ev.clientX - rect.left;
+    const off = WINDOW - hist.t.length;
+    let i = Math.round((px - pad.l) * (WINDOW - 1) / iw) - off;
+    i = Math.max(0, Math.min(hist.t.length - 1, i));
+    if (i < 0) return;
+    const cx = x(i);
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("opacity", ".6");
+    let dh = "", rows = "";
+    for (const s of series) {
+      const v = s.values[i];
+      if (v != null) dh += `<circle cx="${cx}" cy="${y(v)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`;
+      rows += `<div><span class="sw" style="background:${s.color}"></span>${s.name}: <b>${v == null ? "—" : v + (opt.unit || "")}</b></div>`;
+    }
+    dots.innerHTML = dh;
+    const ago = Math.round((Date.now() - hist.t[i]) / 1000);
+    tip.innerHTML = `<div style="opacity:.75;margin-bottom:3px">${ago <= 1 ? "şimdi" : ago + " sn önce"}</div>${rows}`;
+    tip.style.left = Math.min(Math.max(cx, 80), W - 80) + "px";
+    tip.style.top = (opt.axis ? pad.t + 10 : 0) + "px";
+    tip.style.opacity = 1;
+  });
+  svg.querySelector(".hit").addEventListener("mouseleave", () => { xh.setAttribute("opacity", "0"); dots.innerHTML = ""; tip.style.opacity = 0; });
+}
+
+function renderAll() {
+  const s1 = css("--s1"), s2 = css("--s2");
+  lineChart($("chartMotion"), [
+    { name: "Hareketli enerji", short: "Hareketli", color: s1, values: hist.mE },
+    { name: "Sabit enerji", short: "Sabit", color: s2, dash: true, values: hist.sE },
+  ], { axis: true, min: 0, max: 100, label: "Son 2 dakikada radar hareket enerjisi" });
+  lineChart($("sparkTemp"), [{ name: "Oda", color: s1, values: hist.temp }], { minSpan: 1, unit: " °C", label: "Oda sıcaklığı" });
+  lineChart($("sparkHum"), [{ name: "Nem", color: s1, values: hist.hum }], { minSpan: 2, unit: " %", label: "Nem" });
+  lineChart($("sparkObj"), [{ name: "Yüzey", color: s1, values: hist.obj }], { minSpan: 1, unit: " °C", label: "Yüzey sıcaklığı" });
+  lineChart($("sparkDist"), [{ name: "Mesafe", color: s1, values: hist.dist }], { minSpan: 20, unit: " cm", label: "Hedef mesafesi" });
+}
+
+function renderTable() {
+  const rows = [];
+  const n = hist.t.length;
+  for (let i = n - 1; i >= Math.max(0, n - 10); i--) {
+    const f = v => v == null ? "—" : v;
+    rows.push(`<tr><td>${new Date(hist.t[i]).toLocaleTimeString("tr-TR")}</td><td>${hist.presence[i] == null ? "—" : hist.presence[i] ? "Var" : "Yok"}</td><td>${f(hist.mE[i])}</td><td>${f(hist.sE[i])}</td><td>${f(hist.dist[i])}</td><td>${f(hist.temp[i])}</td><td>${f(hist.hum[i])}</td></tr>`);
+  }
+  $("tableBody").innerHTML = rows.join("");
+}
+
+window.addEventListener("resize", renderAll);
+</script>
+</body>
+</html>
